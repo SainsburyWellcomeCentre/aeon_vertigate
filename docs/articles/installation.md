@@ -100,7 +100,7 @@ Four things say the image is good.
   uv run --project software/python --group dev python software/python/tests/hwtest.py --port COM4
   ```
 
-  It runs 39 checks without a servo and reports the `Error` gate state, which the test expects. With a servo connected it also runs the position and telemetry checks. It reboots the board four times to prove that the non-volatile settings survive, so it takes about a minute.
+  Without a servo it reports the `Error` gate state, which the test expects. With a servo connected it also runs the position and telemetry checks. It takes a few seconds.
 
 - **The file system holds only `settings.json`.** No `lib/`, no `.py` files. Anything else shadows the image.
 - **The device answers on every register.** Read the highest address. A register that the host refuses means the image is older than `device.yml`.

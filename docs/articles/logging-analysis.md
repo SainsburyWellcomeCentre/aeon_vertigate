@@ -19,7 +19,7 @@ While the workflow runs, registers are logged as the device produces messages, b
 > The register dump can be used as an approximate start time for the workflow or experiment. Keep in mind that other devices in the workflow may initialize at a different time.
 
 > [!NOTE]
-> The VertiGate logs only what it sends. Its event streams are off until you turn them on, so a recording made without `EnablePositionEvent` holds the register dump and the command echoes, but no position trace. Turn the streams on at the start of the workflow, as [Move the Gate](./move-the-gate.md#enable-position-events) and [Monitor the Servo](./monitor-the-servo.md#enable-telemetry-events) show.
+> The VertiGate logs only what it sends. `Position` and `RawPosition` are sent only while the gate moves or homes, so a recording of a gate at rest holds the register dump, the command echoes and `ServoTelemetry`, but no position trace. See [Move the Gate](./move-the-gate.md#visualize-position-events) and [Monitor the Servo](./monitor-the-servo.md).
 
 ### Analyze Data
 

@@ -20,10 +20,6 @@ Another possible reason is that the event streams are off. The VertiGate sends `
 
 ### Device Errors
 
-**Q: The gate does not move, and every command is answered with an error.**
-
-A: One possible reason is that the motor is off. `DisableMotor` is a state, not a one-off command. While it is set, the device refuses every write to `TargetPosition` and every `Calibrate` command. Write `EnableMotor` to clear it. See [Enable the Motor](enable-the-motor.md).
-
 **Q: `GateState` reports `Error`.**
 
 A: The servo did not answer. The device still starts and every register still reads back, so this is also what you see with no servo attached. After you correct the problem, write `Calibrate` to recover.
@@ -64,13 +60,13 @@ Reset the board afterwards, so the firmware configures the servo and homes the g
 
 A: This is correct behavior. `Position` events are sent only while the gate moves or homes. A gate resting at its target sends nothing.
 
-**Q: I wrote 200 to `Torque` and the device reports 72.**
+**Q: I wrote 200 to `Torque` and the device reports 127.**
 
-A: `Torque` is masked to seven bits, so 200 becomes 72. The reply carries the value the device applied, not the value you sent. See [Tune the Motion](tune-the-motion.md#set-the-torque).
+A: `Torque` is limited to 127, so 200 becomes 127. The reply carries the value the device applied, not the value you sent. See [Tune the Motion](tune-the-motion.md#set-the-torque).
 
 **Q: The gate dropped for a moment when I changed a setting.**
 
-A: Writing `Speed` or `Torque` switches the motor off and on. If the gate was holding a position, it falls until the motor takes hold again. Set both before a session rather than during one.
+A: Writing `Torque` switches the motor off and on. If the gate was holding a position, it falls until the motor takes hold again. Set it before a session rather than during one. A `Speed` write does not do this.
 
 **Q: Positions are all slightly wrong after a `Stop` during a calibration.**
 
@@ -78,7 +74,7 @@ A: A `Stop` that interrupts a calibration leaves a provisional home, so the refe
 
 **Q: The gate did not home when I powered it on.**
 
-A: The `Control` state survives a power cycle. If the motor was off when the device was last used, the gate does not home at start-up and reports `Idle`. Write `EnableMotor`, then `Calibrate`.
+A: The gate homes once at start-up. If the servo did not answer at that moment, `GateState` reports `Error` and the gate is not homed. Check the servo connection and power, then write `Calibrate`.
 
 **Q: A telemetry or position value never changes.**
 

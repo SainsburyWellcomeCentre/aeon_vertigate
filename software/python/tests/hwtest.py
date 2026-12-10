@@ -15,18 +15,16 @@ What it does, in order:
     1. Reads the registers Bonsai reads on connect (WhoAmI, versions, name) and
        prints them the way the Bonsai console does. WhoAmI and the device name
        must match device.yml. Then reads GateState.
-    2. Sends a bad Control write (EnableMotor + DisableMotor) and expects an
-       error reply.
+    2. Sends a Control write with a bit the firmware does not know and expects
+       an error reply.
     3. Raises the gate, sends Stop after 0.5 s, and expects the gate to stop.
     4. Sends Calibrate and waits for GateState to go Calibrating, then Down.
-    5. Checks every register that device.yml marks non-volatile. A written value
-       and a written device name must survive a reboot, and RestoreDefault must
-       bring the values in device.yml back.
+    5. Checks that a clamped write replies with the value that was applied.
+    6. Checks that Control never reads back a command.
+    7. Reads Position, RawPosition and ServoTelemetry, and counts the Position
+       events streamed while the gate moves.
 
 Every event the device sends is printed as it arrives.
-
-Section 5 reboots the board several times, so it takes about a minute. Skip it
-with --no-reboot.
 
 Stop early with Ctrl-C. The script leaves the device in ACTIVE mode.
 """
@@ -34,7 +32,6 @@ Stop early with Ctrl-C. The script leaves the device in ACTIVE mode.
 import argparse
 import sys
 import time
-from pathlib import Path
 
 from harp.device.client import DeviceError, TransportError
 from harp.device.core import (
@@ -49,12 +46,9 @@ from harp.device.core import (
     OperationControl,
     OperationControlPayload,
     OperationMode,
-    ResetDevice,
-    ResetFlags,
     SerialNumber,
     WhoAmI,
 )
-from harp.device.schema import parse_device_schema
 from harp.protocol import HarpParseError
 from harp.serial import open_device
 
@@ -64,8 +58,6 @@ from swc.aeon.device.vertigate import (
     ControlFlags,
     GateState,
     GateStatus,
-    MotorState,
-    MotorStatus,
     Position,
     RawPosition,
     ServoTelemetry,
@@ -74,19 +66,13 @@ from swc.aeon.device.vertigate import (
     Torque,
 )
 
-# device.yml, read for what the generated interface leaves out: which registers
-# are non-volatile, and their default, minimum and maximum.
-# tests/ -> software/python/ -> software/ -> the repository root.
-METADATA = Path(__file__).resolve().parents[3] / "device.yml"
-
-REBOOT_SECONDS = 9
 CAL_TIMEOUT_S = 12.0
 
 # POS_SCALE in firmware/src/gate.py. The test recomputes Position from
 # RawPosition, so a change on one side without the other shows up as a failure.
 POS_SCALE = 48
 
-# device.yml declares Torque maxValue 127, so a write above it is masked.
+# Torque at boot, from device.yml. The firmware limits a write to 0..127.
 TRQ_DEFAULT = 35
 
 # Failures the test reports as a FAIL instead of stopping on. DeviceError is
@@ -191,23 +177,6 @@ def rejected(reply):
     return reply is not None and reply.has_error
 
 
-def reopen(dev, port):
-    """Close the port, wait for the device to boot, and open it again."""
-    try:
-        dev.close()
-    except DEVICE_FAILURES:
-        pass
-    time.sleep(REBOOT_SECONDS)
-    return connect(port)
-
-
-def reboot(dev, port, command):
-    """Send a reset command and reconnect. The device replies and then drops the
-    USB port, so the port has to be closed and opened again."""
-    write(dev, ResetDevice, command)
-    return reopen(dev, port)
-
-
 def wait_status(dev, wanted, timeout):
     deadline = time.perf_counter() + timeout
     while time.perf_counter() < deadline:
@@ -243,76 +212,6 @@ def print_identity(dev):
     print(f"                        FirmwareVersion={fw[0]}.{fw[1]} CoreVersion={core[0]}.{core[1]} "
           f"AssemblyVersion={asm} SerialNumber={serial_no}")
     return who, name
-
-
-def non_volatile(schema):
-    """Registers device.yml marks non-volatile, as name -> (register class,
-    default value, test value). The test value is one step away from the default
-    and inside the declared range."""
-    out = {}
-    for name, model in schema.registers.items():
-        if model.volatile is not False or model.defaultValue is None:
-            continue
-        default = int(model.defaultValue.root)
-        low = int(model.minValue.root) if model.minValue is not None else 0
-        high = int(model.maxValue.root) if model.maxValue is not None else 255
-        probe = next(v for v in (default - 1, default + 1) if low <= v <= high)
-        out[name] = (vertigate.REGISTER_MAP[model.address], default, probe)
-    return out
-
-
-def check_settings(dev, port, schema, results):
-    """Check that a written value survives a reboot.
-
-    The firmware stores a non-volatile register when it is written. ResetDevice
-    reports how the device booted and can put the defaults back.
-    """
-    registers = non_volatile(schema)
-    print(f"   device.yml marks {len(registers)} registers non-volatile: {', '.join(registers)}")
-
-    flags = read(dev, ResetDevice)
-    results.append(check(flags is not None, "ResetDevice is readable"))
-    boot_bits = (ResetFlags.BOOT_FROM_DEFAULT, ResetFlags.BOOT_FROM_EEPROM)
-    results.append(check(flags in boot_bits,
-                         f"one boot bit set, read 0x{flags:02X}" if flags is not None else "no boot bits"))
-    results.append(check(rejected(write(dev, ResetDevice, ResetFlags.BOOT_FROM_EEPROM)),
-                         "writing a boot bit gives an error reply"))
-
-    dev = reboot(dev, port, ResetFlags.RESTORE_DEFAULT)
-    results.append(check(read(dev, ResetDevice) == ResetFlags.BOOT_FROM_DEFAULT,
-                         "RestoreDefault boots from the defaults"))
-    for name, (register, default, _) in registers.items():
-        value = read(dev, register)
-        results.append(check(value == default,
-                             f"{name} holds the default from device.yml, expected {default}, read {value}"))
-
-    for name, (register, _, probe) in registers.items():
-        results.append(check(accepted(write(dev, register, probe)), f"{name} accepted the value {probe}"))
-    dev = reboot(dev, port, ResetFlags.RESTORE_EEPROM)
-    results.append(check(read(dev, ResetDevice) == ResetFlags.BOOT_FROM_EEPROM,
-                         "the device boots from storage"))
-    for name, (register, _, probe) in registers.items():
-        value = read(dev, register)
-        results.append(check(value == probe, f"{name} kept {probe} over the reboot, read {value}"))
-
-    dev = reboot(dev, port, ResetFlags.RESTORE_DEFAULT)
-    for name, (register, default, _) in registers.items():
-        value = read(dev, register)
-        results.append(check(value == default, f"RestoreDefault put {name} back to {default}, read {value}"))
-
-    # The device name is non-volatile too, and the specification says a write to
-    # it must be saved and must reset the device. So the write is its own
-    # reboot: no ResetDevice command follows it.
-    write(dev, DeviceName, "GateTestName")
-    dev = reopen(dev, port)
-    name = read(dev, DeviceName)
-    results.append(check(name == "GateTestName", f"the written device name survived the reboot, read {name!r}"))
-
-    dev = reboot(dev, port, ResetFlags.RESTORE_DEFAULT)
-    name = read(dev, DeviceName)
-    results.append(check(name == vertigate.DEVICE_NAME,
-                         f"RestoreDefault put the name back to {vertigate.DEVICE_NAME!r}, read {name!r}"))
-    return dev
 
 
 # Targets around the top of the declared range. 240 and 248 are reachable and
@@ -374,18 +273,10 @@ def check_scale(dev, _results):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--port", default="COM21" if sys.platform == "win32" else "/dev/ttyACM0")
-    p.add_argument("--metadata", type=Path, default=METADATA, help="device.yml to test against")
-    p.add_argument("--no-reboot", action="store_true",
-                   help="skip the non-volatile settings checks, which reboot the board")
     p.add_argument("--scale", action="store_true",
                    help="also measure the top of the TargetPosition range, see issue #31. "
                         "Adds about two minutes of gate movement")
     args = p.parse_args()
-
-    if not args.metadata.is_file():
-        print(f"device.yml not found at {args.metadata}. Pass --metadata.", file=sys.stderr)
-        return 2
-    schema = parse_device_schema(args.metadata.read_text(encoding="utf-8"))
 
     results = []
     dev = connect(args.port)
@@ -408,9 +299,11 @@ def main():
         after_stop = GateStatus.IDLE if servo else GateStatus.ERROR
         after_home = GateStatus.DOWN if servo else GateStatus.ERROR
 
-        print("2. Conflicting bits are rejected")
-        reply = write(dev, Control, ControlFlags.ENABLE_MOTOR | ControlFlags.DISABLE_MOTOR)
-        results.append(check(rejected(reply), "EnableMotor + DisableMotor gives an error reply"))
+        print("2. Unknown Control bits are rejected")
+        # Only Stop and Calibrate are defined. 0x01 was EnableMotor before the
+        # motor latch was removed, so an old host would still send it.
+        reply = write(dev, Control, 0x01)
+        results.append(check(rejected(reply), "Control write of 0x01 gives an error reply"))
 
         print("3. Stop halts a movement")
         # Drive towards the far end, so there is always a movement to stop. A
@@ -453,50 +346,24 @@ def main():
         else:
             print("  no servo: skipping the Calibrate settings check")
 
-        print("5. The motor latch refuses movement")
-        results.append(check(accepted(write(dev, Control, ControlFlags.DISABLE_MOTOR)),
-                             "DisableMotor write accepted"))
-        motor = read(dev, MotorState)
-        results.append(check(motor == MotorStatus.DISABLED,
-                             f"MotorState = {motor}, expected Disabled"))
-        # The latch is a state, so both a move and a calibration must be refused
-        # for as long as it is set.
-        results.append(check(rejected(write(dev, TargetPosition, 128)),
-                             "TargetPosition is refused while the motor is disabled"))
-        results.append(check(rejected(write(dev, Control, ControlFlags.CALIBRATE)),
-                             "Calibrate is refused while the motor is disabled"))
-        results.append(check(accepted(write(dev, Control, ControlFlags.ENABLE_MOTOR)),
-                             "EnableMotor write accepted"))
-        motor = read(dev, MotorState)
-        results.append(check(motor == MotorStatus.ENABLED,
-                             f"MotorState = {motor}, expected Enabled"))
-
-        print("5b. A write reply reports the value that was applied")
-        # Torque is declared maxValue 127 and the firmware masks to seven bits.
-        # The reply, a later read and the stored value must all say 72, not 200.
+        print("5. A write reply reports the value that was applied")
+        # Torque is declared maxValue 127 and the firmware limits a write to it.
+        # The reply and a later read must both say 127, not 200.
         reply = write(dev, Torque, 200)
-        results.append(check(accepted(reply) and int(reply.payload) == 72,
+        results.append(check(accepted(reply) and int(reply.payload) == 127,
                              f"Torque write of 200 replies "
-                             f"{int(reply.payload) if accepted(reply) else reply}, expected 72"))
+                             f"{int(reply.payload) if accepted(reply) else reply}, expected 127"))
         back = read(dev, Torque)
-        results.append(check(back == 72, f"Torque reads back {back}, expected 72"))
+        results.append(check(back == 127, f"Torque reads back {back}, expected 127"))
         write(dev, Torque, TRQ_DEFAULT)
 
-        print("6. Control reads back as state")
-        write(dev, Control, ControlFlags.ENABLE_POSITION_EVENT)
+        print("6. Control does not read back a command")
+        write(dev, Control, ControlFlags.STOP)
         state_bits = read(dev, Control)
-        results.append(check(state_bits is not None
-                             and bool(state_bits & ControlFlags.ENABLE_POSITION_EVENT),
-                             f"Control = {state_bits!r}, EnablePositionEvent set after enabling"))
         # Stop and Calibrate are commands. A read must never report them.
         results.append(check(state_bits is not None
                              and not (state_bits & (ControlFlags.STOP | ControlFlags.CALIBRATE)),
-                             "Control does not report Stop or Calibrate"))
-        write(dev, Control, ControlFlags.DISABLE_POSITION_EVENT)
-        state_bits = read(dev, Control)
-        results.append(check(state_bits is not None
-                             and not (state_bits & ControlFlags.ENABLE_POSITION_EVENT),
-                             f"Control = {state_bits!r}, EnablePositionEvent clear after disabling"))
+                             f"Control = {state_bits!r}, does not report Stop or Calibrate"))
 
         print("7. Position, RawPosition and ServoTelemetry")
         pos = read(dev, Position)
@@ -528,11 +395,11 @@ def main():
             print("   streaming while the gate moves")
             EVENTS.pop(Position.address, None)
             EVENTS.pop(RawPosition.address, None)
-            write(dev, Control, ControlFlags.ENABLE_POSITION_EVENT)
+            # The firmware streams Position and RawPosition whenever the gate
+            # is Moving or Calibrating, with no enable bit.
             write(dev, TargetPosition, 0 if read(dev, GateState) == GateStatus.UP else 255)
             time.sleep(1.0)
             write(dev, Control, ControlFlags.STOP)
-            write(dev, Control, ControlFlags.DISABLE_POSITION_EVENT)
             n_pos = len(EVENTS.get(Position.address, []))
             n_raw = len(EVENTS.get(RawPosition.address, []))
             # 50 ms period, so a second of movement is about 20 of each.
@@ -542,18 +409,12 @@ def main():
         else:
             print("  no servo: skipping the Position and ServoTelemetry checks")
 
-        if args.no_reboot:
-            print("8. Non-volatile settings: skipped (--no-reboot)")
-        else:
-            print("8. Non-volatile settings survive a reboot")
-            print(f"   this reboots the board four times, about {4 * REBOOT_SECONDS} seconds")
-            dev = check_settings(dev, args.port, schema, results)
         if args.scale and servo:
-            print("9. The top of the TargetPosition range")
+            print("8. The top of the TargetPosition range")
             print("   this moves the gate to each target and back, about two minutes")
             results.extend(check_scale(dev, results))
         elif args.scale:
-            print("9. The top of the TargetPosition range: skipped, no servo")
+            print("8. The top of the TargetPosition range: skipped, no servo")
     finally:
         dev.close()
 

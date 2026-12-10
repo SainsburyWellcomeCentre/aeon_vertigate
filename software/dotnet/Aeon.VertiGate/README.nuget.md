@@ -23,8 +23,9 @@ raw addresses or payload types:
 | `Torque` | Set the torque limit. |
 | `CalibrationOffset` | Trim the fully-raised position. |
 
-`Speed`, `Torque` and `CalibrationOffset` are non-volatile. The device stores a
-written value and uses it again after a reboot.
+`Speed`, `Torque` and `CalibrationOffset` are not stored. They go back to the
+defaults in `device.yml` at every power cycle, so set them at the start of each
+session.
 
 ## From C# code
 

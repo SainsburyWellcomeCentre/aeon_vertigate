@@ -2,35 +2,13 @@
 
 The servo reports its own health: supply voltage, temperature, motor current, and a hardware fault status. Watching these tells you when a gate is binding, when the supply is sagging, and when the servo is about to protect itself. Refer to the [connections](./connections.md?tabs=servo#connections) article to set up the servo, which we will use for the rest of these examples.
 
-This article covers how to turn the telemetry stream on and how to read the four values in Bonsai.
+This article covers how to read the four telemetry values in Bonsai.
 
 The complete workflow is shown below. Copy and paste it into Bonsai, or build each section by following the step-by-step instructions.
 
 :::workflow
 ![Monitor the Servo](../workflows/monitortheservo-toplevel.bonsai)
 :::
-
-### Enable Telemetry Events
-
-The servo readings are off by default. Write the `EnableTelemetryEvent` bit of the `Control` register to start the stream.
-
-:::workflow
-![Enable Telemetry Events](../workflows/monitortheservo-enabletelemetry.bonsai)
-:::
-
-- Insert a [`KeyDown`] operator and set the `Filter` property to `A`.
-- Insert a [`CreateMessage`] operator and configure these properties:
-    - `Payload` - Select `CreateControlPayload`.
-    - `Control` - Select `EnableMotor` and `EnableTelemetryEvent`.
-- Insert a [`MulticastSubject`] operator and set the `Name` property to `VertiGate Commands`.
-
-Run the workflow and press <kbd>A</kbd>. The device starts to broadcast `ServoTelemetry` events once per second.
-
-> [!TIP]
-> Unlike the position stream, telemetry does not depend on the gate moving. It reports once per second whether the gate is moving or at rest.
-
-> [!NOTE]
-> The `Control` state survives a power cycle, so the telemetry stream is still on after a reboot.
 
 ### Visualize Servo Telemetry
 
@@ -44,7 +22,10 @@ The VertiGate broadcasts events using the [Harp communication protocol](https://
 - Insert a [`Parse`] operator and set the `Register` property to `TimestampedServoTelemetry`.
 - Insert a [`VisualizerWindow`] operator. This opens a window with the parsed events when the workflow starts.
 
-Run the workflow and press <kbd>A</kbd>. The visualizer displays four values once per second.
+Run the workflow. The device broadcasts `ServoTelemetry` whenever it is in Active mode, with no command needed to start the stream, so the visualizer displays four values once per second.
+
+> [!TIP]
+> Unlike the position stream, telemetry does not depend on the gate moving. It reports whether the gate is moving or at rest.
 
 | Field | Meaning |
 | --- | --- |

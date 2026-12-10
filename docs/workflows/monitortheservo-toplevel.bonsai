@@ -40,25 +40,6 @@
         <Name>VertiGate Events</Name>
       </Expression>
       <Expression xsi:type="Annotation">
-        <Name>Enable Telemetry Events</Name>
-        <Text><![CDATA[]]></Text>
-      </Expression>
-      <Expression xsi:type="Combinator">
-        <Combinator xsi:type="wie:KeyDown">
-          <wie:Filter>A</wie:Filter>
-          <wie:SuppressRepetitions>false</wie:SuppressRepetitions>
-        </Combinator>
-      </Expression>
-      <Expression xsi:type="p1:CreateMessage">
-        <harp:MessageType>Write</harp:MessageType>
-        <harp:Payload xsi:type="p1:CreateControlPayload">
-          <p1:Control>EnableMotor EnableTelemetryEvent</p1:Control>
-        </harp:Payload>
-      </Expression>
-      <Expression xsi:type="MulticastSubject">
-        <Name>VertiGate Commands</Name>
-      </Expression>
-      <Expression xsi:type="Annotation">
         <Name>Visualize Servo Telemetry</Name>
         <Text><![CDATA[]]></Text>
       </Expression>
@@ -87,8 +68,6 @@
       <Edge From="3" To="4" Label="Source1" />
       <Edge From="6" To="7" Label="Source1" />
       <Edge From="7" To="8" Label="Source1" />
-      <Edge From="10" To="11" Label="Source1" />
-      <Edge From="11" To="12" Label="Source1" />
     </Edges>
   </Workflow>
 </WorkflowBuilder>
