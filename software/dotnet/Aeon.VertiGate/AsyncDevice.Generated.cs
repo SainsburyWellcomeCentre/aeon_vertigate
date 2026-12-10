@@ -318,38 +318,6 @@ namespace Aeon.VertiGate
         }
 
         /// <summary>
-        /// Asynchronously reads the contents of the <see cref="MotorState"/> register.
-        /// </summary>
-        /// <param name="cancellationToken">
-        /// A <see cref="CancellationToken"/> which can be used to cancel the operation.
-        /// </param>
-        /// <returns>
-        /// A task that represents the asynchronous read operation. The task result contains
-        /// the register payload.
-        /// </returns>
-        public async Task<MotorStatus> ReadMotorStateAsync(CancellationToken cancellationToken = default)
-        {
-            var reply = await CommandAsync(HarpCommand.ReadByte(MotorState.Address), cancellationToken);
-            return MotorState.GetPayload(reply);
-        }
-
-        /// <summary>
-        /// Asynchronously reads the timestamped contents of the <see cref="MotorState"/> register.
-        /// </summary>
-        /// <param name="cancellationToken">
-        /// A <see cref="CancellationToken"/> which can be used to cancel the operation.
-        /// </param>
-        /// <returns>
-        /// A task that represents the asynchronous read operation. The task result contains
-        /// the timestamped register payload.
-        /// </returns>
-        public async Task<Timestamped<MotorStatus>> ReadTimestampedMotorStateAsync(CancellationToken cancellationToken = default)
-        {
-            var reply = await CommandAsync(HarpCommand.ReadByte(MotorState.Address), cancellationToken);
-            return MotorState.GetTimestampedPayload(reply);
-        }
-
-        /// <summary>
         /// Asynchronously reads the contents of the <see cref="Position"/> register.
         /// </summary>
         /// <param name="cancellationToken">

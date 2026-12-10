@@ -16,7 +16,7 @@
       <Expression xsi:type="p1:CreateMessage">
         <harp:MessageType>Write</harp:MessageType>
         <harp:Payload xsi:type="p1:CreateControlPayload">
-          <p1:Control>EnableMotor EnablePositionEvent</p1:Control>
+          <p1:Control>Stop</p1:Control>
         </harp:Payload>
       </Expression>
       <Expression xsi:type="MulticastSubject">

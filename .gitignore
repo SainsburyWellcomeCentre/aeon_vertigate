@@ -15,7 +15,7 @@ launchSettings.json
 firmware/typings/
 firmware/build/
 firmware/lib/
-firmware/vertigate/test.py
+firmware/test.py
 __pycache__/
 *.pyc
 

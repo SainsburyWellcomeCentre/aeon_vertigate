@@ -48,7 +48,7 @@ The five unreachable steps are 6 mm at the top of 300 mm. A change to the scale 
 
 | Version | Notes |
 | ------- | ----- |
-| 0.1 | <ul><li> First release on the Harp unified stack. </li><li> Register set generated from <code>device.yml</code>. </li><li> Non-volatile Speed, Torque, CalibrationOffset, and Control state. </li></ul> |
+| 0.1 | <ul><li> First release on the Harp unified stack. </li><li> Register set generated from <code>device.yml</code>. </li><li> Speed, Torque and CalibrationOffset go back to their defaults at every power cycle. </li></ul> |
 
 > [!WARNING]
 > **TODO**: Rebuild both tables from the release page once VertiGate has published releases. There are none today, so the rows above record the single hardware and firmware pairing that `device.yml` declares.

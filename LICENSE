@@ -1,6 +1,11 @@
-BSD 3-Clause License
+Copyright (c) 2026, Sainsbury Wellcome Centre
 
-Copyright (c) 2026, University College London
+The project is released under several licenses, according to the folder each file is in:
+
+- hardware: CERN-OHL-W-2.0, see hardware/LICENSE
+- firmware: BSD 3-Clause, see firmware/LICENSE
+- software: BSD 3-Clause, see software/LICENSE
+- Everything else, including device.yml and the build configuration, is licensed under the BSD 3-Clause License below.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:

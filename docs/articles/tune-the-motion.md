@@ -30,7 +30,7 @@ The complete workflow is shown below. Copy and paste it into Bonsai, or build ea
 Run the workflow and press <kbd>A</kbd>. The next movement runs at the new speed.
 
 > [!NOTE]
-> `Speed` 0 is the slowest motion, not a stop. The device adds a fixed offset of 60 before it reaches the servo, so the gate always keeps moving. To halt a movement, use the `Stop` bit of `Control`, which [Enable the Motor](./enable-the-motor.md#stop-the-gate) covers.
+> `Speed` 0 is the slowest motion, not a stop. The device adds a fixed offset of 60 before it reaches the servo, so the gate always keeps moving. To halt a movement, use the `Stop` bit of `Control`, which [Move the Gate](./move-the-gate.md#stop-the-gate) covers.
 
 ### Set the Torque
 
@@ -43,20 +43,20 @@ Run the workflow and press <kbd>A</kbd>. The next movement runs at the new speed
 - Insert a [`KeyDown`] operator and set the `Filter` property to `S`.
 - Insert a [`CreateMessage`] operator and configure these properties:
     - `Payload` - Select `CreateTorquePayload`.
-    - `Torque` - Set it to 200, which the device masks to 72. The next section shows how to see that.
+    - `Torque` - Set it to 200, which the device limits to 127. The next section shows how to see that.
 - Insert a [`MulticastSubject`] operator and set the `Name` property to `VertiGate Commands`.
 
 Run the workflow and press <kbd>S</kbd>. The gate now pushes with the new limit.
 
 > [!WARNING]
-> `Torque` is masked to seven bits. A write of 200 is applied as 72, because 200 and 0x7F is 72. The register accepts 0 to 127. Anything above 127 wraps rather than saturates, so a large value can give a much smaller limit than you expect.
+> `Torque` is limited to the range 0 to 127. A write above 127 is applied as 127, so a write of 200 gives the highest limit, not the value you sent.
 
 > [!NOTE]
-> Both `Speed` and `Torque` are non-volatile. They survive a power cycle, and the device writes them to the flash only when the value changes.
+> `Speed` and `Torque` are not stored. They go back to 255 and 35 at every power cycle, so write them at the start of each session.
 
 ### Visualize the Applied Value
 
-The device answers every write with a reply carrying the value it actually applied, not the value you sent. That is how you confirm the masking described above. `Speed` and `Torque` broadcast no events of their own, so this section decodes the write replies instead.
+The device answers every write with a reply carrying the value it actually applied, not the value you sent. That is how you confirm the limit described above. `Speed` and `Torque` broadcast no events of their own, so this section decodes the write replies instead.
 
 :::workflow
 ![Visualize the Applied Value](../workflows/tunethemotion-visualizeevents.bonsai)
@@ -71,10 +71,10 @@ The device answers every write with a reply carrying the value it actually appli
 Run the workflow and press <kbd>S</kbd> to write 200. The visualizer displays:
 
 ```text
-72@41.5520
+127@41.5520
 ```
 
-The first number is the value the device applied, and the second is the timestamp on the device clock. You sent 200 and the device applied 72.
+The first number is the value the device applied, and the second is the timestamp on the device clock. You sent 200 and the device applied 127.
 
 > [!TIP]
 > The device does not read the value back from the servo to build this reply. The current limit lives in the servo EEPROM, and a read straight after a write can still return the old value. The device reports the number it computed and stored, which is the number it sent to the servo.

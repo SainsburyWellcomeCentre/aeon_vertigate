@@ -60,18 +60,18 @@ The image runs its frozen `main.py` even when a `main.py` is on the file system,
 
    It holds `mpremote` and `pyserial`, pinned in `firmware/uv.lock`. The Python interface is a
    separate environment in `software/python/`, and is only needed to read data from a device.
-3. **Install the libraries.** Replace `COM3` with your port. The commits are the ones
-   `firmware/pyproject.toml` pins, which is what the release image is built from:
+3. **Install the libraries.** Replace `COM3` with your port. These are the release tags
+   the image is built from, pinned as `DYNAMIXEL_VERSION` and `MICROHARP_VERSION` in the workflow:
 
    ```bash
-   uv run --directory firmware mpremote connect COM3 mip install github:SainsburyWellcomeCentre/micropython-dynamixel@b2e618a68d50ce621062492f37d501d137e42a54
-   uv run --directory firmware mpremote connect COM3 mip install github:SainsburyWellcomeCentre/micropython-microharp@3b71b85e24cb6a7f9c865c0ea67d3063e632e4e0
+   uv run --directory firmware mpremote connect COM3 mip install github:SainsburyWellcomeCentre/micropython-dynamixel@v1.1.0
+   uv run --directory firmware mpremote connect COM3 mip install github:SainsburyWellcomeCentre/micropython-microharp@v2.3.0
    ```
 
 4. **Copy the firmware.** From the repository root, run:
 
    ```bash
-   uv run --directory firmware mpremote connect COM3 cp -r firmware/vertigate/. :
+   uv run --directory firmware mpremote connect COM3 cp -r firmware/src/. :
    uv run --directory firmware mpremote connect COM3 reset
    ```
 
@@ -81,7 +81,7 @@ which raises `KeyboardInterrupt` inside the device loop, and the Harp port disap
 the files, then reset:
 
 ```bash
-uv run --directory firmware mpremote connect COM3 resume cp -r firmware/vertigate/. :
+uv run --directory firmware mpremote connect COM3 resume cp -r firmware/src/. :
 uv run --directory firmware mpremote connect COM3 reset
 ```
 
@@ -106,9 +106,8 @@ the device against the Harp specification. Both use the Harp port.
 uv run --directory software/python --group dev python tests/hwtest.py --port COM4
 ```
 
-It runs 28 checks and prints `PASS` or `FAIL` for each one. It takes about a minute, because
-it reboots the board four times to prove the non-volatile settings survive. Add `--no-reboot`
-to skip that part, which leaves 9 checks and takes a few seconds.
+It prints `PASS` or `FAIL` for each check and takes a few seconds. Add `--scale` to also
+measure the top of the `TargetPosition` range, which adds about two minutes of gate movement.
 
 The test works with or without a servo. Without a servo the gate reports the `Error` state,
 and the test expects that.
@@ -136,18 +135,17 @@ built with `Bonsai.Gui`.
 | Control | What it does |
 | ------- | ------------ |
 | Lower down, Raise up | Move the gate to an end stop |
-| Calibrate, Stop, Enable motor, Disable motor | Send one `Control` command |
+| Calibrate, Stop | Send one `Control` command |
 | Position slider | Move the gate. The gate follows the slider |
 | Speed, Torque, Calibration offset | Set a value, then press Apply |
 
-The three settings need an Apply button because `device.yml` marks them
-non-volatile. The firmware stores every write on the flash. It also switches
-the motor off and on to change the speed or the torque. A slider that wrote on
-every step would do both many times a second.
+The three settings have an Apply button so that dragging a slider does not
+send a write for every step. A `Torque` write also switches the motor off and
+on, which a slider would do many times a second.
 
 Each of those sliders starts at the value the device reports. The label beside
-it shows what the device holds now. The two can differ. The firmware masks
-`Torque` to 7 bits, so it stores a write of 200 as 72.
+it shows what the device holds now. The two can differ. The firmware limits
+`Torque` to 127, so it stores a write of 200 as 127.
 
 Set the port on the `VertiGate.Device` node before you start. Use the Harp
 port, not the REPL port.
@@ -208,7 +206,7 @@ Start Bonsai again. It installs the new package from
   register, instead of raw addresses and payload types.
 - **Python**, in `software/python/src/swc/aeon/device/vertigate/`. It works with
   [harp-python](https://github.com/harp-tech/python).
-- **Firmware identity**, in `firmware/vertigate/_version.py`. It holds the WhoAmI and the
+- **Firmware identity**, in `firmware/src/_version.py`. It holds the WhoAmI and the
   firmware and hardware versions the device reports on connect.
 
 All three are committed, and CI fails if any of them is out of date. You only need to generate them again after you change
@@ -238,25 +236,36 @@ top, and the next run would overwrite the change.
 
 The release image is a MicroPython build with the application frozen in. The inputs are in `firmware/`:
 
-- `vertigate/`: the application.
-- `lib/`: `micropython-microharp` and `micropython-dynamixel`, installed by uv from the commits `pyproject.toml` pins. The directory is generated, not committed, so create it before building:
+- `src/`: the application.
+- `lib/`: `micropython-microharp` v2.3.0 and `micropython-dynamixel` v1.1.0, the release tags pinned as `MICROHARP_VERSION` and `DYNAMIXEL_VERSION` in the workflow, laid out as each library's `package.json` maps it (the same layout `mip` installs). The directory is generated, not committed, so create it before building, from the repository root:
 
   ```bash
-  uv pip install --directory firmware --target lib --no-deps --group libs
+  for pin in "micropython-microharp v2.3.0" "micropython-dynamixel v1.1.0"; do
+    read -r repo tag <<< "$pin"
+    url="https://github.com/SainsburyWellcomeCentre/$repo"
+    rm -rf "/tmp/$repo" && git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" "$url" "/tmp/$repo"
+    python3 -c 'import json, pathlib, shutil, sys
+  src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+  for target, source in json.loads((src / "package.json").read_text())["urls"]:
+      (dst / target).parent.mkdir(parents=True, exist_ok=True)
+      shutil.copy(src / source, dst / target)' "/tmp/$repo" firmware/lib
+  done
   ```
-- `boards/DYNAMIXEL_CONTROLLER/`: the MicroPython board definition. It reuses the Seeed XIAO RP2350 board support, pins the flash size to 2 MB and the file system to 1 MiB, and names the modules to freeze in `manifest.py`.
+
+  This is the "Install the firmware libraries" step of the CI workflow.
+- `tools/manifest.py`: the modules to freeze into the image. The image is the stock MicroPython `SEEED_XIAO_RP2350` board (an RP2350A with 2 MB of flash, like the Dynamixel Controller) built with this manifest and a 1 MiB file system.
 
 CI builds the image on every push and attaches it to releases. To build it locally on Linux, with `gcc-arm-none-eabi` 13, `cmake` and `picotool` installed (GCC 15 rejects a warning in the bundled mbedtls, so use the GCC 13 toolchain CI uses):
 
 ```bash
-uv pip install --directory firmware --target lib --no-deps --group libs
+# Install lib/ with the loop above, then:
 git clone --depth 1 --branch v1.29.0 https://github.com/micropython/micropython.git
-make -C micropython/ports/rp2 BOARD_DIR=$PWD/firmware/boards/DYNAMIXEL_CONTROLLER submodules
+make -C micropython/ports/rp2 BOARD=SEEED_XIAO_RP2350 FROZEN_MANIFEST=$PWD/firmware/tools/manifest.py MICROPY_HW_FLASH_STORAGE_BYTES=1048576 submodules
 make -C micropython/mpy-cross
-make -C micropython/ports/rp2 BOARD_DIR=$PWD/firmware/boards/DYNAMIXEL_CONTROLLER
+make -C micropython/ports/rp2 BOARD=SEEED_XIAO_RP2350 FROZEN_MANIFEST=$PWD/firmware/tools/manifest.py MICROPY_HW_FLASH_STORAGE_BYTES=1048576
 ```
 
-The image is `micropython/ports/rp2/build-DYNAMIXEL_CONTROLLER/firmware.uf2`. Use the same MicroPython version as CI, set in the workflow file.
+The image is `micropython/ports/rp2/build-SEEED_XIAO_RP2350/firmware.uf2`. Use the same MicroPython version as CI, set in the workflow file.
 
 The release tag must match `firmwareVersion` in `device.yml` in its major and minor parts. CI checks this and stops the release if they differ.
 
@@ -329,45 +338,26 @@ whether `device.yml` still produces a valid interface.
 | `0x23`  | Speed     | R/W       | Profile velocity. 0–255, default 255. Unit: 0.38 mm/s                          |
 | `0x24`  | Torque    | R/W       | Current limit. 0–127, default 35. Unit: 0.36 kgf·mm                            |
 | `0x25`  | CalibrationOffset | R/W | Offset for the fully-up position. −128 to +127, default 0. Unit: 25 μm       |
-| `0x26`  | MotorState | R + Event | `0x00` Disabled, `0x01` Enabled                                               |
 | `0x27`  | Position  | R + Event | Where the gate is now, on the TargetPosition scale. Unit: 1.2 mm              |
 | `0x28`  | ServoTelemetry | R + Event | Voltage, temperature, current and the fault status of the servo. 4 x S16 |
 | `0x29`  | RawPosition | R + Event | The two encoder counts that make Position: `Encoder` and `Home`. 2 x S32     |
 
-Writing a bit of **Control** runs one command. A write with both bits of a pair set (for example
-`EnableMotor` and `DisableMotor`) is rejected with an error reply.
+Writing a bit of **Control** runs one command. A write with any other bit set is rejected with
+an error reply, and nothing is applied.
 
-| Bit    | Name                    | Effect                                                    |
-| ------ | ----------------------- | --------------------------------------------------------- |
-| `0x01` | EnableMotor             | Turn the motor on. The gate holds its position.           |
-| `0x02` | DisableMotor            | Turn the motor off and stop any movement. The gate refuses to move until you enable the motor again. |
-| `0x04` | Stop                    | Stop the current movement and hold the position.          |
-| `0x08` | Calibrate               | Move the gate to the lower end stop and record it as home. |
-| `0x10` | EnablePositionEvent     | Start sending Position and RawPosition events.            |
-| `0x20` | DisablePositionEvent    | Stop sending Position and RawPosition events.             |
-| `0x40` | EnableTelemetryEvent    | Start sending ServoTelemetry events.                      |
-| `0x80` | DisableTelemetryEvent   | Stop sending ServoTelemetry events.                       |
+| Bit    | Name      | Effect                                                     |
+| ------ | --------- | ---------------------------------------------------------- |
+| `0x04` | Stop      | Stop the current movement and hold the position.           |
+| `0x08` | Calibrate | Move the gate to the lower end stop and record it as home. |
 
-**A read of Control reports the state, not the last command.** The device sets these bits:
+Stop and Calibrate are commands, not states, so a read of Control never reports them.
 
-- `EnableMotor`, while the motor is on
-- `EnablePositionEvent`, while the Position stream runs
-- `EnableTelemetryEvent`, while the ServoTelemetry stream runs
+The gate homes itself at boot. If the servo does not answer, GateState reports `Error`.
+Correct the connection, then write `Calibrate`.
 
-Stop and Calibrate are commands. A read never reports them.
-
-Control is non-volatile. The enabled streams and the motor state stay the same when the power
-goes off and on.
-
-The gate homes itself at boot. The gate does not home if the stored state has the motor off.
-If the servo does not answer, GateState reports `Error`. Correct the connection, then write
-`Calibrate`.
-
-**DisableMotor is a state, not a single command.** The device refuses a write to
-**TargetPosition** while **MotorState** (`0x26`) reads `Disabled`. The device also refuses a
-`Calibrate` command. Each refusal is an error reply, and the gate does not move. The device
-accepts a write to **Speed** or **Torque**, and the motor stays off. Only `EnableMotor` clears
-the state.
+Nothing is stored across a power cycle. At boot, **Speed**, **Torque** and
+**CalibrationOffset** go back to the defaults in the table above, so set them at the start of
+each session.
 
 ### The top of the range
 
@@ -380,12 +370,13 @@ The five steps are 6 mm at the top of 300 mm. A change to the scale would move e
 ### Event streams
 
 Three registers report the position of the gate and the readings of the servo. You can read
-all three at any time. The `Control` bits start and stop the event streams.
+all three at any time. The device sends their events in Active mode with no command to start
+them.
 
-| Stream | Bit | Rate | Contents |
-| ------ | --- | ---- | -------- |
-| Position and RawPosition | `0x10` | 50 ms, while the gate moves or homes | The gate position |
-| ServoTelemetry | `0x40` | 1 s | Voltage in 0.1 V, temperature in C, current in mA, servo fault status |
+| Stream | Rate | Contents |
+| ------ | ---- | -------- |
+| Position and RawPosition | 50 ms, while the gate moves or homes | The gate position |
+| ServoTelemetry | 1 s | Voltage in 0.1 V, temperature in C, current in mA, servo fault status |
 
 **Position has the range 0 to 255.** The firmware computes Position from RawPosition:
 
@@ -401,7 +392,7 @@ below `Home`. Position therefore reads 0 for the last 10 mm of travel. A calibra
 replaces `Home`. The reference moves, but Position does not change. RawPosition reports
 `Encoder` and `Home` as two values, so you can see both.
 
-To watch a calibration, set `EnablePositionEvent` and then write `Calibrate`. `Encoder`
+To watch a calibration, write `Calibrate` and follow the RawPosition events. `Encoder`
 decreases while the gate goes down. `Home` stays at the same value. At the end of the
 calibration, `Home` changes once to the new value. The size of that change is the error in the
 previous home.

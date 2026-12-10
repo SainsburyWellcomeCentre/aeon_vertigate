@@ -18,9 +18,8 @@ uv run --group dev python tests/hwtest.py --port COM4
 
 `tests/hwtest.py` is a script, not part of the package. It checks the device
 against `device.yml` on a live board: the identity, the
-register map, the motor latch, the event streams and the non-volatile settings.
-Pass `--scale` to also measure the top of the `TargetPosition` range, and
-`--no-reboot` to skip the checks that restart the board.
+register map, the Control commands and the event streams.
+Pass `--scale` to also measure the top of the `TargetPosition` range.
 
 ## Regenerating
 

@@ -7,7 +7,7 @@ This article covers the ports and the status indicator on the VertiGate, and how
 [placeholder - vertigate-devicepinout.svg]{width=600}
 
 > [!WARNING]
-> **TODO**: Confirm every connector label and connector type below. The repository holds no hardware design files, so the entries name the microcontroller pins from `firmware/vertigate/main.py` instead of the silkscreen labels. Replace each pin number with the printed label once the board drawing is available.
+> **TODO**: Confirm every connector label and connector type below. The repository holds no hardware design files, so the entries name the microcontroller pins from `firmware/src/main.py` instead of the silkscreen labels. Replace each pin number with the printed label once the board drawing is available.
 
 **USB** - This port connects the device to the computer that runs [Bonsai](harp-bonsai.md). It carries power for the board and the Harp protocol at 1 Mbaud.
 
@@ -20,7 +20,7 @@ The servo must be set to **ID 1** and **1 Mbaud**. The firmware opens the bus at
 **Clock input (GPIO 1)** - The Harp synchronization clock input, at 100 kbaud. Connect it to a Harp clock generator to put the VertiGate on the same clock as the rest of the rig.
 
 > [!WARNING]
-> **TODO**: Confirm the purpose of GPIO 11, GPIO 12, and GPIO 13. The firmware drives them to 1, 0, and 1 at start-up ([main.py:21-23](https://github.com/SainsburyWellcomeCentre/aeon_vertigate/blob/main/firmware/vertigate/main.py#L21-L23)) and never touches them again. They are probably a bus direction control or a power enable for the servo, but nothing in the repository says so.
+> **TODO**: Confirm the purpose of GPIO 11, GPIO 12, and GPIO 13. The firmware drives them to 1, 0, and 1 at start-up ([main.py:21-23](https://github.com/SainsburyWellcomeCentre/aeon_vertigate/blob/main/firmware/src/main.py#L21-L23)) and never touches them again. They are probably a bus direction control or a power enable for the servo, but nothing in the repository says so.
 
 ### Indicator Lights
 

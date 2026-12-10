@@ -21,13 +21,10 @@ The `Calibrate` bit of the `Control` register starts the homing routine. The gat
 - Insert a [`KeyDown`] operator and set the `Filter` property to `A`.
 - Insert a [`CreateMessage`] operator and configure these properties:
     - `Payload` - Select `CreateControlPayload`.
-    - `Control` - Select `EnableMotor` and `Calibrate`.
+    - `Control` - Select `Calibrate`.
 - Insert a [`MulticastSubject`] operator and set the `Name` property to `VertiGate Commands`.
 
 Run the workflow and press <kbd>A</kbd>. The gate moves down, stops at the end stop, and `GateState` reports `Calibrating` and then `Down`.
-
-> [!NOTE]
-> Calibration needs the motor. The device refuses a `Calibrate` command while the motor is off, unless the same write also sets `EnableMotor`. That is why the example sets both bits together.
 
 > [!TIP]
 > The gate calibrates itself at start-up, so a normal session needs no manual calibration. Run one after you move the hardware, after a `Stop` interrupted an earlier calibration, or when the servo reported an error and you have corrected it.
@@ -52,7 +49,7 @@ Run the workflow and press <kbd>A</kbd>. The gate moves down, stops at the end s
 Run the workflow and press <kbd>S</kbd>. The next movement to the top of the travel settles 250 µm higher.
 
 > [!NOTE]
-> `CalibrationOffset` is non-volatile, so the value survives a power cycle. The device stores it on the flash when it changes, and a write that changes nothing does not touch the flash.
+> `CalibrationOffset` is not stored. It goes back to 0 at every power cycle, so write it at the start of each session.
 
 ### Visualize the Raw Encoder Counts
 
@@ -66,7 +63,7 @@ Run the workflow and press <kbd>S</kbd>. The next movement to the top of the tra
 - Insert a [`Parse`] operator and set the `Register` property to `TimestampedRawPosition`.
 - Insert a [`VisualizerWindow`] operator. This opens a window with the parsed events when the workflow starts.
 
-`RawPosition` rides on the same stream as `Position`, so it needs `EnablePositionEvent`. The [Move the Gate](./move-the-gate.md#enable-position-events) article covers how to turn that on.
+`RawPosition` rides on the same stream as `Position`, so the device sends it every 50 ms while the gate moves or homes, and a calibration shows up here as it runs.
 
 Run the workflow, turn the position stream on, and press <kbd>A</kbd> to calibrate. The visualizer shows an `Encoder` value and a `Home` value. `Encoder` falls while the gate goes down. `Home` holds its old value throughout, and then changes once at the end of the calibration. **The size of that step is the error in the previous home.**
 

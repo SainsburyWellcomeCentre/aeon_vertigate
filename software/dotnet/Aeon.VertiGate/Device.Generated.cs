@@ -50,7 +50,6 @@ namespace Aeon.VertiGate
             { 35, typeof(Speed) },
             { 36, typeof(Torque) },
             { 37, typeof(CalibrationOffset) },
-            { 38, typeof(MotorState) },
             { 39, typeof(Position) },
             { 40, typeof(ServoTelemetry) },
             { 41, typeof(RawPosition) }
@@ -276,7 +275,6 @@ namespace Aeon.VertiGate
     /// <seealso cref="Speed"/>
     /// <seealso cref="Torque"/>
     /// <seealso cref="CalibrationOffset"/>
-    /// <seealso cref="MotorState"/>
     /// <seealso cref="Position"/>
     /// <seealso cref="ServoTelemetry"/>
     /// <seealso cref="RawPosition"/>
@@ -286,7 +284,6 @@ namespace Aeon.VertiGate
     [XmlInclude(typeof(Speed))]
     [XmlInclude(typeof(Torque))]
     [XmlInclude(typeof(CalibrationOffset))]
-    [XmlInclude(typeof(MotorState))]
     [XmlInclude(typeof(Position))]
     [XmlInclude(typeof(ServoTelemetry))]
     [XmlInclude(typeof(RawPosition))]
@@ -317,7 +314,6 @@ namespace Aeon.VertiGate
     /// <seealso cref="Speed"/>
     /// <seealso cref="Torque"/>
     /// <seealso cref="CalibrationOffset"/>
-    /// <seealso cref="MotorState"/>
     /// <seealso cref="Position"/>
     /// <seealso cref="ServoTelemetry"/>
     /// <seealso cref="RawPosition"/>
@@ -327,7 +323,6 @@ namespace Aeon.VertiGate
     [XmlInclude(typeof(Speed))]
     [XmlInclude(typeof(Torque))]
     [XmlInclude(typeof(CalibrationOffset))]
-    [XmlInclude(typeof(MotorState))]
     [XmlInclude(typeof(Position))]
     [XmlInclude(typeof(ServoTelemetry))]
     [XmlInclude(typeof(RawPosition))]
@@ -337,7 +332,6 @@ namespace Aeon.VertiGate
     [XmlInclude(typeof(TimestampedSpeed))]
     [XmlInclude(typeof(TimestampedTorque))]
     [XmlInclude(typeof(TimestampedCalibrationOffset))]
-    [XmlInclude(typeof(TimestampedMotorState))]
     [XmlInclude(typeof(TimestampedPosition))]
     [XmlInclude(typeof(TimestampedServoTelemetry))]
     [XmlInclude(typeof(TimestampedRawPosition))]
@@ -365,7 +359,6 @@ namespace Aeon.VertiGate
     /// <seealso cref="Speed"/>
     /// <seealso cref="Torque"/>
     /// <seealso cref="CalibrationOffset"/>
-    /// <seealso cref="MotorState"/>
     /// <seealso cref="Position"/>
     /// <seealso cref="ServoTelemetry"/>
     /// <seealso cref="RawPosition"/>
@@ -375,7 +368,6 @@ namespace Aeon.VertiGate
     [XmlInclude(typeof(Speed))]
     [XmlInclude(typeof(Torque))]
     [XmlInclude(typeof(CalibrationOffset))]
-    [XmlInclude(typeof(MotorState))]
     [XmlInclude(typeof(Position))]
     [XmlInclude(typeof(ServoTelemetry))]
     [XmlInclude(typeof(RawPosition))]
@@ -394,9 +386,9 @@ namespace Aeon.VertiGate
     }
 
     /// <summary>
-    /// Represents a register that sends a command to the gate and reports the active states.
+    /// Represents a register that sends a command to the gate.
     /// </summary>
-    [Description("Sends a command to the gate and reports the active states.")]
+    [Description("Sends a command to the gate.")]
     public partial class Control
     {
         /// <summary>
@@ -972,103 +964,6 @@ namespace Aeon.VertiGate
     }
 
     /// <summary>
-    /// Represents a register that reports whether the motor holds the gate.
-    /// </summary>
-    [Description("Reports whether the motor holds the gate.")]
-    public partial class MotorState
-    {
-        /// <summary>
-        /// Represents the address of the <see cref="MotorState"/> register. This field is constant.
-        /// </summary>
-        public const int Address = 38;
-
-        /// <summary>
-        /// Represents the payload type of the <see cref="MotorState"/> register. This field is constant.
-        /// </summary>
-        public const PayloadType RegisterType = PayloadType.U8;
-
-        /// <summary>
-        /// Represents the length of the <see cref="MotorState"/> register. This field is constant.
-        /// </summary>
-        public const int RegisterLength = 1;
-
-        /// <summary>
-        /// Returns the payload data for <see cref="MotorState"/> register messages.
-        /// </summary>
-        /// <param name="message">A <see cref="HarpMessage"/> object representing the register message.</param>
-        /// <returns>A value representing the message payload.</returns>
-        public static MotorStatus GetPayload(HarpMessage message)
-        {
-            return (MotorStatus)message.GetPayloadByte();
-        }
-
-        /// <summary>
-        /// Returns the timestamped payload data for <see cref="MotorState"/> register messages.
-        /// </summary>
-        /// <param name="message">A <see cref="HarpMessage"/> object representing the register message.</param>
-        /// <returns>A value representing the timestamped message payload.</returns>
-        public static Timestamped<MotorStatus> GetTimestampedPayload(HarpMessage message)
-        {
-            var (payload, timestamp) = message.GetTimestampedPayloadByte();
-            return Timestamped.Create((MotorStatus)payload, timestamp);
-        }
-
-        /// <summary>
-        /// Returns a Harp message for the <see cref="MotorState"/> register.
-        /// </summary>
-        /// <param name="messageType">The type of the Harp message.</param>
-        /// <param name="value">The value to be stored in the message payload.</param>
-        /// <returns>
-        /// A <see cref="HarpMessage"/> object for the <see cref="MotorState"/> register
-        /// with the specified message type and payload.
-        /// </returns>
-        public static HarpMessage FromPayload(MessageType messageType, MotorStatus value)
-        {
-            return HarpMessage.FromByte(Address, messageType, (byte)value);
-        }
-
-        /// <summary>
-        /// Returns a timestamped Harp message for the <see cref="MotorState"/>
-        /// register.
-        /// </summary>
-        /// <param name="timestamp">The timestamp of the message payload, in seconds.</param>
-        /// <param name="messageType">The type of the Harp message.</param>
-        /// <param name="value">The value to be stored in the message payload.</param>
-        /// <returns>
-        /// A <see cref="HarpMessage"/> object for the <see cref="MotorState"/> register
-        /// with the specified message type, timestamp, and payload.
-        /// </returns>
-        public static HarpMessage FromPayload(double timestamp, MessageType messageType, MotorStatus value)
-        {
-            return HarpMessage.FromByte(Address, timestamp, messageType, (byte)value);
-        }
-    }
-
-    /// <summary>
-    /// Provides methods for manipulating timestamped messages from the
-    /// MotorState register.
-    /// </summary>
-    /// <seealso cref="MotorState"/>
-    [Description("Filters and selects timestamped messages from the MotorState register.")]
-    public partial class TimestampedMotorState
-    {
-        /// <summary>
-        /// Represents the address of the <see cref="MotorState"/> register. This field is constant.
-        /// </summary>
-        public const int Address = MotorState.Address;
-
-        /// <summary>
-        /// Returns timestamped payload data for <see cref="MotorState"/> register messages.
-        /// </summary>
-        /// <param name="message">A <see cref="HarpMessage"/> object representing the register message.</param>
-        /// <returns>A value representing the timestamped message payload.</returns>
-        public static Timestamped<MotorStatus> GetPayload(HarpMessage message)
-        {
-            return MotorState.GetTimestampedPayload(message);
-        }
-    }
-
-    /// <summary>
     /// Represents a register that reports the current position of the gate.
     /// </summary>
     [Description("Reports the current position of the gate.")]
@@ -1406,7 +1301,6 @@ namespace Aeon.VertiGate
     /// <seealso cref="CreateSpeedPayload"/>
     /// <seealso cref="CreateTorquePayload"/>
     /// <seealso cref="CreateCalibrationOffsetPayload"/>
-    /// <seealso cref="CreateMotorStatePayload"/>
     /// <seealso cref="CreatePositionPayload"/>
     /// <seealso cref="CreateServoTelemetryPayload"/>
     /// <seealso cref="CreateRawPositionPayload"/>
@@ -1416,7 +1310,6 @@ namespace Aeon.VertiGate
     [XmlInclude(typeof(CreateSpeedPayload))]
     [XmlInclude(typeof(CreateTorquePayload))]
     [XmlInclude(typeof(CreateCalibrationOffsetPayload))]
-    [XmlInclude(typeof(CreateMotorStatePayload))]
     [XmlInclude(typeof(CreatePositionPayload))]
     [XmlInclude(typeof(CreateServoTelemetryPayload))]
     [XmlInclude(typeof(CreateRawPositionPayload))]
@@ -1426,7 +1319,6 @@ namespace Aeon.VertiGate
     [XmlInclude(typeof(CreateTimestampedSpeedPayload))]
     [XmlInclude(typeof(CreateTimestampedTorquePayload))]
     [XmlInclude(typeof(CreateTimestampedCalibrationOffsetPayload))]
-    [XmlInclude(typeof(CreateTimestampedMotorStatePayload))]
     [XmlInclude(typeof(CreateTimestampedPositionPayload))]
     [XmlInclude(typeof(CreateTimestampedServoTelemetryPayload))]
     [XmlInclude(typeof(CreateTimestampedRawPositionPayload))]
@@ -1446,16 +1338,16 @@ namespace Aeon.VertiGate
 
     /// <summary>
     /// Represents an operator that creates a message payload
-    /// that sends a command to the gate and reports the active states.
+    /// that sends a command to the gate.
     /// </summary>
     [DisplayName("ControlPayload")]
-    [Description("Creates a message payload that sends a command to the gate and reports the active states.")]
+    [Description("Creates a message payload that sends a command to the gate.")]
     public partial class CreateControlPayload
     {
         /// <summary>
-        /// Gets or sets the value that sends a command to the gate and reports the active states.
+        /// Gets or sets the value that sends a command to the gate.
         /// </summary>
-        [Description("The value that sends a command to the gate and reports the active states.")]
+        [Description("The value that sends a command to the gate.")]
         public ControlFlags Control { get; set; }
 
         /// <summary>
@@ -1468,7 +1360,7 @@ namespace Aeon.VertiGate
         }
 
         /// <summary>
-        /// Creates a message that sends a command to the gate and reports the active states.
+        /// Creates a message that sends a command to the gate.
         /// </summary>
         /// <param name="messageType">Specifies the type of the created message.</param>
         /// <returns>A new message for the Control register.</returns>
@@ -1480,14 +1372,14 @@ namespace Aeon.VertiGate
 
     /// <summary>
     /// Represents an operator that creates a timestamped message payload
-    /// that sends a command to the gate and reports the active states.
+    /// that sends a command to the gate.
     /// </summary>
     [DisplayName("TimestampedControlPayload")]
-    [Description("Creates a timestamped message payload that sends a command to the gate and reports the active states.")]
+    [Description("Creates a timestamped message payload that sends a command to the gate.")]
     public partial class CreateTimestampedControlPayload : CreateControlPayload
     {
         /// <summary>
-        /// Creates a timestamped message that sends a command to the gate and reports the active states.
+        /// Creates a timestamped message that sends a command to the gate.
         /// </summary>
         /// <param name="timestamp">The timestamp of the message payload, in seconds.</param>
         /// <param name="messageType">Specifies the type of the created message.</param>
@@ -1773,60 +1665,6 @@ namespace Aeon.VertiGate
         public HarpMessage GetMessage(double timestamp, MessageType messageType)
         {
             return Aeon.VertiGate.CalibrationOffset.FromPayload(timestamp, messageType, GetPayload());
-        }
-    }
-
-    /// <summary>
-    /// Represents an operator that creates a message payload
-    /// that reports whether the motor holds the gate.
-    /// </summary>
-    [DisplayName("MotorStatePayload")]
-    [Description("Creates a message payload that reports whether the motor holds the gate.")]
-    public partial class CreateMotorStatePayload
-    {
-        /// <summary>
-        /// Gets or sets the value that reports whether the motor holds the gate.
-        /// </summary>
-        [Description("The value that reports whether the motor holds the gate.")]
-        public MotorStatus MotorState { get; set; }
-
-        /// <summary>
-        /// Creates a message payload for the MotorState register.
-        /// </summary>
-        /// <returns>The created message payload value.</returns>
-        public MotorStatus GetPayload()
-        {
-            return MotorState;
-        }
-
-        /// <summary>
-        /// Creates a message that reports whether the motor holds the gate.
-        /// </summary>
-        /// <param name="messageType">Specifies the type of the created message.</param>
-        /// <returns>A new message for the MotorState register.</returns>
-        public HarpMessage GetMessage(MessageType messageType)
-        {
-            return Aeon.VertiGate.MotorState.FromPayload(messageType, GetPayload());
-        }
-    }
-
-    /// <summary>
-    /// Represents an operator that creates a timestamped message payload
-    /// that reports whether the motor holds the gate.
-    /// </summary>
-    [DisplayName("TimestampedMotorStatePayload")]
-    [Description("Creates a timestamped message payload that reports whether the motor holds the gate.")]
-    public partial class CreateTimestampedMotorStatePayload : CreateMotorStatePayload
-    {
-        /// <summary>
-        /// Creates a timestamped message that reports whether the motor holds the gate.
-        /// </summary>
-        /// <param name="timestamp">The timestamp of the message payload, in seconds.</param>
-        /// <param name="messageType">Specifies the type of the created message.</param>
-        /// <returns>A new timestamped message for the MotorState register.</returns>
-        public HarpMessage GetMessage(double timestamp, MessageType messageType)
-        {
-            return Aeon.VertiGate.MotorState.FromPayload(timestamp, messageType, GetPayload());
         }
     }
 
@@ -2146,18 +1984,6 @@ namespace Aeon.VertiGate
         None = 0x0,
 
         /// <summary>
-        /// Turn the motor torque on. The gate holds its position.
-        /// </summary>
-        [Description("Turn the motor torque on. The gate holds its position.")]
-        EnableMotor = 0x1,
-
-        /// <summary>
-        /// Turn the motor torque off. The gate can be moved by hand.
-        /// </summary>
-        [Description("Turn the motor torque off. The gate can be moved by hand.")]
-        DisableMotor = 0x2,
-
-        /// <summary>
         /// Stop the current movement and hold the position.
         /// </summary>
         [Description("Stop the current movement and hold the position.")]
@@ -2167,49 +1993,7 @@ namespace Aeon.VertiGate
         /// Move the gate to the lower end stop and record it as home.
         /// </summary>
         [Description("Move the gate to the lower end stop and record it as home.")]
-        Calibrate = 0x8,
-
-        /// <summary>
-        /// Start sending Position events.
-        /// </summary>
-        [Description("Start sending Position events.")]
-        EnablePositionEvent = 0x10,
-
-        /// <summary>
-        /// Stop sending Position events.
-        /// </summary>
-        [Description("Stop sending Position events.")]
-        DisablePositionEvent = 0x20,
-
-        /// <summary>
-        /// Start sending ServoTelemetry events.
-        /// </summary>
-        [Description("Start sending ServoTelemetry events.")]
-        EnableTelemetryEvent = 0x40,
-
-        /// <summary>
-        /// Stop sending ServoTelemetry events.
-        /// </summary>
-        [Description("Stop sending ServoTelemetry events.")]
-        DisableTelemetryEvent = 0x80
-    }
-
-    /// <summary>
-    /// Enumerates the states of the gate motor.
-    /// </summary>
-    public enum MotorStatus : byte
-    {
-        /// <summary>
-        /// The motor is off. The gate refuses to move until the motor is enabled.
-        /// </summary>
-        [Description("The motor is off. The gate refuses to move until the motor is enabled.")]
-        Disabled = 0,
-
-        /// <summary>
-        /// The motor is on and holds the gate.
-        /// </summary>
-        [Description("The motor is on and holds the gate.")]
-        Enabled = 1
+        Calibrate = 0x8
     }
 
     /// <summary>
