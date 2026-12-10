@@ -24,11 +24,9 @@ __all__ = [
     "DEVICE_NAME",
     "WHO_AM_I",
     "ControlFlags",
-    "MotorStatus",
     "GateStatus",
     "ControlPayload",
     "GateStatePayload",
-    "MotorStatePayload",
     "ServoTelemetryPayload",
     "RawPositionPayload",
     "Control",
@@ -37,7 +35,6 @@ __all__ = [
     "Speed",
     "Torque",
     "CalibrationOffset",
-    "MotorState",
     "Position",
     "ServoTelemetry",
     "RawPosition",
@@ -51,39 +48,11 @@ WHO_AM_I: int = 3002
 class ControlFlags(enum.IntFlag):
     """Commands accepted by the Control register."""
 
-    ENABLE_MOTOR = 0x1
-    """Turn the motor torque on. The gate holds its position."""
-
-    DISABLE_MOTOR = 0x2
-    """Turn the motor torque off. The gate can be moved by hand."""
-
     STOP = 0x4
     """Stop the current movement and hold the position."""
 
     CALIBRATE = 0x8
     """Move the gate to the lower end stop and record it as home."""
-
-    ENABLE_POSITION_EVENT = 0x10
-    """Start sending Position events."""
-
-    DISABLE_POSITION_EVENT = 0x20
-    """Stop sending Position events."""
-
-    ENABLE_TELEMETRY_EVENT = 0x40
-    """Start sending ServoTelemetry events."""
-
-    DISABLE_TELEMETRY_EVENT = 0x80
-    """Stop sending ServoTelemetry events."""
-
-
-class MotorStatus(enum.IntEnum):
-    """Enumerates the states of the gate motor."""
-
-    DISABLED = 0
-    """The motor is off. The gate refuses to move until the motor is enabled."""
-
-    ENABLED = 1
-    """The motor is on and holds the gate."""
 
 
 class GateStatus(enum.IntEnum):
@@ -120,12 +89,6 @@ class GateStatePayload(AnonymousPayload[np.uint8]):
     __value__: GateStatus = GroupMask(enum=GateStatus, mask=0xFF)
 
 
-class MotorStatePayload(AnonymousPayload[np.uint8]):
-    """Represents the payload of the MotorState register."""
-
-    __value__: MotorStatus = GroupMask(enum=MotorStatus, mask=0xFF)
-
-
 class ServoTelemetryPayload(StructPayload[np.int16], length=4):
     """Represents the payload of the ServoTelemetry register."""
 
@@ -153,7 +116,7 @@ class RawPositionPayload(StructPayload[np.int32], length=2):
 
 
 class Control(RegisterBase[ControlFlags]):
-    """Sends a command to the gate and reports the active states."""
+    """Sends a command to the gate."""
 
     address: ClassVar[int] = 32
     payload_type: ClassVar[PayloadType] = PayloadType.U8
@@ -192,14 +155,6 @@ class CalibrationOffset(RegisterS8):
     address: ClassVar[int] = 37
 
 
-class MotorState(RegisterBase[MotorStatus]):
-    """Reports whether the motor holds the gate."""
-
-    address: ClassVar[int] = 38
-    payload_type: ClassVar[PayloadType] = PayloadType.U8
-    payload_class = MotorStatePayload
-
-
 class Position(RegisterU8):
     """Reports the current position of the gate."""
 
@@ -230,7 +185,6 @@ REGISTER_MAP: dict[int, type[RegisterBase[Any]]] = {
     35: Speed,
     36: Torque,
     37: CalibrationOffset,
-    38: MotorState,
     39: Position,
     40: ServoTelemetry,
     41: RawPosition,
