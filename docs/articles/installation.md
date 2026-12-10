@@ -87,10 +87,10 @@ This removes the firmware files, `lib/`, `settings.json`, and `error.log`. A boa
 
 Four things say the image is good.
 
-- **The board reports its own name.** This is the real test. A board running the release image names itself `Dynamixel Controller`. A board running a stock MicroPython build names itself after that build, for example `Seeed XIAO RP2350`. Read it over the REPL port:
+- **The application is frozen into the image.** This is the real test. The release image is a `Seeed XIAO RP2350` MicroPython build with VertiGate frozen in, so its built-in module list includes `gate`, `register` and `_version`. A stock build does not list them, even when the same files are on its file system. List the modules over the REPL port:
 
   ```bash
-  uv run --project firmware mpremote connect COM3 resume exec "import os; print(os.uname().machine)"
+  uv run --project firmware mpremote connect COM3 resume exec "help('modules')"
   ```
 
 - **Two serial ports appear.** Both ports come up either way, because `main.py` creates the second one whether it is frozen or on the file system. Two ports mean the application started. They do not tell you which copy of it started.
@@ -121,11 +121,17 @@ The image runs its frozen `main.py` even when a `main.py` is on the file system,
    uv sync --project firmware
    ```
 
-3. Install the libraries on the board. Replace `COM3` with your port. The commits are the ones `firmware/pyproject.toml` pins, which is what the release image is built from.
+3. Install the libraries on the board. Replace `COM3` with your port. The release image is built from [micropython-dynamixel](https://github.com/SainsburyWellcomeCentre/micropython-dynamixel/releases/tag/v1.1.0) v1.1.0 and [micropython-microharp](https://github.com/SainsburyWellcomeCentre/micropython-microharp/releases/tag/v2.3.0) v2.3.0, so install those:
+
+   ```bash
+   uv run --project firmware mpremote connect COM3 resume mip install github:SainsburyWellcomeCentre/micropython-dynamixel@v1.1.0
+   uv run --project firmware mpremote connect COM3 resume mip install github:SainsburyWellcomeCentre/micropython-microharp@v2.3.0
+   ```
+
 4. Copy the firmware, then reset the board:
 
    ```bash
-   uv run --project firmware mpremote connect COM3 resume cp -r firmware/vertigate/. :
+   uv run --project firmware mpremote connect COM3 resume cp -r firmware/src/. :
    uv run --project firmware mpremote connect COM3 reset
    ```
 

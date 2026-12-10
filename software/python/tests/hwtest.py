@@ -82,7 +82,7 @@ METADATA = Path(__file__).resolve().parents[3] / "device.yml"
 REBOOT_SECONDS = 9
 CAL_TIMEOUT_S = 12.0
 
-# POS_SCALE in firmware/vertigate/gate.py. The test recomputes Position from
+# POS_SCALE in firmware/src/gate.py. The test recomputes Position from
 # RawPosition, so a change on one side without the other shows up as a failure.
 POS_SCALE = 48
 

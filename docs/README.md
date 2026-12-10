@@ -60,18 +60,18 @@ The image runs its frozen `main.py` even when a `main.py` is on the file system,
 
    It holds `mpremote` and `pyserial`, pinned in `firmware/uv.lock`. The Python interface is a
    separate environment in `software/python/`, and is only needed to read data from a device.
-3. **Install the libraries.** Replace `COM3` with your port. The commits are the ones
-   `firmware/pyproject.toml` pins, which is what the release image is built from:
+3. **Install the libraries.** Replace `COM3` with your port. These are the release tags
+   the image is built from, pinned as `DYNAMIXEL_VERSION` and `MICROHARP_VERSION` in the workflow:
 
    ```bash
-   uv run --directory firmware mpremote connect COM3 mip install github:SainsburyWellcomeCentre/micropython-dynamixel@b2e618a68d50ce621062492f37d501d137e42a54
-   uv run --directory firmware mpremote connect COM3 mip install github:SainsburyWellcomeCentre/micropython-microharp@3b71b85e24cb6a7f9c865c0ea67d3063e632e4e0
+   uv run --directory firmware mpremote connect COM3 mip install github:SainsburyWellcomeCentre/micropython-dynamixel@v1.1.0
+   uv run --directory firmware mpremote connect COM3 mip install github:SainsburyWellcomeCentre/micropython-microharp@v2.3.0
    ```
 
 4. **Copy the firmware.** From the repository root, run:
 
    ```bash
-   uv run --directory firmware mpremote connect COM3 cp -r firmware/vertigate/. :
+   uv run --directory firmware mpremote connect COM3 cp -r firmware/src/. :
    uv run --directory firmware mpremote connect COM3 reset
    ```
 
@@ -81,7 +81,7 @@ which raises `KeyboardInterrupt` inside the device loop, and the Harp port disap
 the files, then reset:
 
 ```bash
-uv run --directory firmware mpremote connect COM3 resume cp -r firmware/vertigate/. :
+uv run --directory firmware mpremote connect COM3 resume cp -r firmware/src/. :
 uv run --directory firmware mpremote connect COM3 reset
 ```
 
@@ -208,7 +208,7 @@ Start Bonsai again. It installs the new package from
   register, instead of raw addresses and payload types.
 - **Python**, in `software/python/src/swc/aeon/device/vertigate/`. It works with
   [harp-python](https://github.com/harp-tech/python).
-- **Firmware identity**, in `firmware/vertigate/_version.py`. It holds the WhoAmI and the
+- **Firmware identity**, in `firmware/src/_version.py`. It holds the WhoAmI and the
   firmware and hardware versions the device reports on connect.
 
 All three are committed, and CI fails if any of them is out of date. You only need to generate them again after you change
@@ -238,25 +238,36 @@ top, and the next run would overwrite the change.
 
 The release image is a MicroPython build with the application frozen in. The inputs are in `firmware/`:
 
-- `vertigate/`: the application.
-- `lib/`: `micropython-microharp` and `micropython-dynamixel`, installed by uv from the commits `pyproject.toml` pins. The directory is generated, not committed, so create it before building:
+- `src/`: the application.
+- `lib/`: `micropython-microharp` v2.3.0 and `micropython-dynamixel` v1.1.0, the release tags pinned as `MICROHARP_VERSION` and `DYNAMIXEL_VERSION` in the workflow, laid out as each library's `package.json` maps it (the same layout `mip` installs). The directory is generated, not committed, so create it before building, from the repository root:
 
   ```bash
-  uv pip install --directory firmware --target lib --no-deps --group libs
+  for pin in "micropython-microharp v2.3.0" "micropython-dynamixel v1.1.0"; do
+    read -r repo tag <<< "$pin"
+    url="https://github.com/SainsburyWellcomeCentre/$repo"
+    rm -rf "/tmp/$repo" && git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" "$url" "/tmp/$repo"
+    python3 -c 'import json, pathlib, shutil, sys
+  src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+  for target, source in json.loads((src / "package.json").read_text())["urls"]:
+      (dst / target).parent.mkdir(parents=True, exist_ok=True)
+      shutil.copy(src / source, dst / target)' "/tmp/$repo" firmware/lib
+  done
   ```
-- `boards/DYNAMIXEL_CONTROLLER/`: the MicroPython board definition. It reuses the Seeed XIAO RP2350 board support, pins the flash size to 2 MB and the file system to 1 MiB, and names the modules to freeze in `manifest.py`.
+
+  This is the "Install the firmware libraries" step of the CI workflow.
+- `tools/manifest.py`: the modules to freeze into the image. The image is the stock MicroPython `SEEED_XIAO_RP2350` board (an RP2350A with 2 MB of flash, like the Dynamixel Controller) built with this manifest and a 1 MiB file system.
 
 CI builds the image on every push and attaches it to releases. To build it locally on Linux, with `gcc-arm-none-eabi` 13, `cmake` and `picotool` installed (GCC 15 rejects a warning in the bundled mbedtls, so use the GCC 13 toolchain CI uses):
 
 ```bash
-uv pip install --directory firmware --target lib --no-deps --group libs
+# Install lib/ with the loop above, then:
 git clone --depth 1 --branch v1.29.0 https://github.com/micropython/micropython.git
-make -C micropython/ports/rp2 BOARD_DIR=$PWD/firmware/boards/DYNAMIXEL_CONTROLLER submodules
+make -C micropython/ports/rp2 BOARD=SEEED_XIAO_RP2350 FROZEN_MANIFEST=$PWD/firmware/tools/manifest.py MICROPY_HW_FLASH_STORAGE_BYTES=1048576 submodules
 make -C micropython/mpy-cross
-make -C micropython/ports/rp2 BOARD_DIR=$PWD/firmware/boards/DYNAMIXEL_CONTROLLER
+make -C micropython/ports/rp2 BOARD=SEEED_XIAO_RP2350 FROZEN_MANIFEST=$PWD/firmware/tools/manifest.py MICROPY_HW_FLASH_STORAGE_BYTES=1048576
 ```
 
-The image is `micropython/ports/rp2/build-DYNAMIXEL_CONTROLLER/firmware.uf2`. Use the same MicroPython version as CI, set in the workflow file.
+The image is `micropython/ports/rp2/build-SEEED_XIAO_RP2350/firmware.uf2`. Use the same MicroPython version as CI, set in the workflow file.
 
 The release tag must match `firmwareVersion` in `device.yml` in its major and minor parts. CI checks this and stops the release if they differ.
 
